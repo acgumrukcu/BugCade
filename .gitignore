@@ -1,0 +1,16 @@
+node_modules
+dist
+*.log
+.DS_Store
+
+# Özel veri: sahiplik anahtarı, taranan alan adları ve nöbet sonuçları. Asla repoya girmez.
+.bugcade/
+
+# Gizli bilgi taşıyabilecek dosyalar
+.env
+.env.*
+*.pem
+*.key
+
+# npm run build çıktısının yerel kopyası
+/BugCade.html
