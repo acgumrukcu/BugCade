@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { characterOf } from '../data/characters';
 import { SAMPLES } from '../data/sampleScan';
-import { CHECK_COUNT, type Check, type Scan } from '../data/scan';
+import { ACTIVE_STAGES, CHECK_COUNT, unsettled, type Check, type Scan } from '../data/scan';
 import { sound } from '../game/audio';
 import { checkOwnership, findEngine, runScan, type Ownership } from '../game/scanApi';
 import { useStore } from '../game/store';
@@ -13,7 +13,7 @@ type Step =
   | { kind: 'tara'; host: string; checks: Check[] }
   | { kind: 'bitti'; scan: Scan };
 
-const MARK: Record<Check['result'], string> = { temiz: 'temiz', acik: 'açık', belirsiz: 'belirsiz' };
+const MARK: Record<Check['result'], string> = { temiz: 'temiz', acik: 'açık', belirsiz: 'sonuç yok', yok: 'denenmedi' };
 
 function CopyRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
@@ -57,6 +57,7 @@ export function Target() {
   const { enter, skipToReport, hero } = useStore();
   const [engine, setEngine] = useState<string[] | null | undefined>();
   const [domain, setDomain] = useState('');
+  const [addresses, setAddresses] = useState('');
   const [error, setError] = useState('');
   const [step, setStep] = useState<Step>({ kind: 'sor' });
   const alive = useRef(true);
@@ -82,7 +83,7 @@ export function Target() {
       if (!alive.current) return;
       if (!own.owned) return setStep({ kind: 'kanit', own, tried });
       setStep({ kind: 'tara', host: own.host, checks: [] });
-      const scan = await runScan(own.host, hero, (check) => {
+      const scan = await runScan(own.host, hero, ACTIVE_STAGES.includes(hero) ? addresses : '', (check) => {
         if (!alive.current) return;
         sound.play(check.result === 'acik' ? 'reveal' : 'move');
         setStep((s) => (s.kind === 'tara' ? { ...s, checks: [...s.checks, check] } : s));
@@ -110,6 +111,9 @@ export function Target() {
           <>
             <h2>Hangi siteyi tarıyoruz?</h2>
             <p>{characterOf(hero).name} sitendeki {characterOf(hero).topic} için yola çıkıyor.</p>
+            {engine && ACTIVE_STAGES.includes(hero) && (
+              <p className="warn">Bu tarama sitendeki adreslere tırnak ve özel işaret içeren zararsız deneme girdileri gönderir. Veritabanından veri çekmez, hiçbir şeyi değiştirmez, POST formu göndermez. Güvenlik duvarın ya da kayıtların bunu saldırı denemesi olarak gösterebilir.</p>
+            )}
             {engine && (
               <form onSubmit={submit}>
                 <label htmlFor="domain">Kendi alan adın</label>
@@ -121,6 +125,16 @@ export function Target() {
                   <datalist id="domains">{engine.map((d) => <option key={d} value={d} />)}</datalist>
                   <button className="main" disabled={!domain.trim()}>Tara</button>
                 </div>
+                {ACTIVE_STAGES.includes(hero) && (
+                  <>
+                    <label htmlFor="addresses">Denenecek adresler (isteğe bağlı)</label>
+                    <input
+                      id="addresses" value={addresses} onChange={(e) => setAddresses(e.target.value)} placeholder="/arama?q=deneme"
+                      autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                    />
+                    <small>Avcı parametreli adresleri kendisi arar. Bulamazsa buraya sitendeki arama ya da listeleme adresini yaz, birden fazlaysa boşlukla ayır.</small>
+                  </>
+                )}
               </form>
             )}
             {error && <p className="error" role="alert">{error}</p>}
@@ -144,9 +158,9 @@ export function Target() {
         )}
         {step.kind === 'bitti' && (
           <>
-            <h2>{step.scan.findings.length ? `${step.scan.findings.length} açık saklandı` : 'Açık bulunmadı'}</h2>
+            <h2>{step.scan.findings.length ? `${step.scan.findings.length} açık saklandı` : step.scan.checks.some(unsettled) ? 'Bazı kontroller sonuç vermedi' : 'Açık bulunmadı'}</h2>
             <CheckList checks={step.scan.checks} />
-            {step.scan.checks.some((c) => c.result === 'belirsiz') && <p>Belirsiz kontrollerde siteden net yanıt alınamadı. Bunlar temiz sayılmaz.</p>}
+            {[...new Set(step.scan.checks.filter(unsettled).map((c) => c.why))].map((w) => <p key={w} className="warn">{w}</p>)}
             <div className="row">
               <button className="main" autoFocus onClick={() => enter(step.scan)}>Bölüme gir</button>
               <button onClick={() => skipToReport(step.scan)}>Oynamadan raporu gör</button>

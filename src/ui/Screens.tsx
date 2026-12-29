@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHARACTERS, characterOf } from '../data/characters';
-import { bySeverity, SEVERITY } from '../data/scan';
+import { coverage, OWASP, owaspOf, type Category, type Coverage } from '../data/owasp';
+import { bySeverity, SEVERITY, unsettled, type Check, type Scan, type StageId } from '../data/scan';
 import { sound } from '../game/audio';
 import { TOUCH } from '../game/input';
 import { game, raidsOf, useStore } from '../game/store';
@@ -120,8 +121,73 @@ function rank() {
   return penalty < 2 ? 'S' : penalty < 6 ? 'A' : penalty < 12 ? 'B' : 'C';
 }
 
+const names = (ids: StageId[]) => ids.map((h) => characterOf(h).name).join(', ');
+const STATE: Record<Coverage['state'], string> = { acik: '', temiz: 'açık görülmedi', belirsiz: 'sonuç yok', yok: 'denenmedi', kismi: 'bir kısmı temiz', baska: 'bakılmadı', gorulmez: 'dışarıdan görülmez' };
+
+function detail(c: Category, now: Coverage): string {
+  const checks = 'checks' in now ? now.checks.map((k) => k.name).join(', ') : '';
+  switch (now.state) {
+    case 'baska': return `Bakabilen: ${names(now.left)}.`;
+    case 'belirsiz': return `Sonuç vermeyen: ${checks}.`;
+    case 'yok': return `Denenecek yer bulunamadı: ${checks}.`;
+    case 'kismi': return [now.left.length && `Henüz bakmayan: ${names(now.left)}.`, checks && `Denenemeyen: ${checks}.`].filter(Boolean).join(' ');
+    default: return c.blind;
+  }
+}
+
+/** Sonuç çıkmayan kontroller, nedenlerine göre. */
+function Unsettled({ checks }: { checks: Check[] }) {
+  const why = [...new Set(checks.map((c) => c.why ?? 'Siteden net yanıt gelmedi.'))];
+  return (
+    <div className="unsettled">
+      <h3>{checks.length} kontrol sonuç vermedi</h3>
+      <p>Bunlar temiz sayılmaz.</p>
+      <ul>
+        {why.map((w) => (
+          <li key={w}>
+            <b>{checks.some((c) => c.why === w && c.result === 'yok') ? 'denenmedi' : 'sonuç yok'}</b>
+            <div>
+              <p>{w}</p>
+              <small>{checks.filter((c) => (c.why ?? 'Siteden net yanıt gelmedi.') === w).map((c) => c.name).join(', ')}</small>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** On başlığın hangisine bakıldığını, hangisinin dışarıdan görülemediğini söyler. */
+function OwaspCoverage({ scans }: { scans: Scan[] }) {
+  return (
+    <div className="owasp">
+      <h3>OWASP Top 10 kapsamı</h3>
+      <p>{scans.length > 1 ? `Bu oturumda ${scans.map((s) => characterOf(s.stage).name).join(', ')} ile yapılan taramalara göre.` : 'Her avcı bazı başlıklara bakar. Aynı siteyi başka avcılarla da tarayınca bu tablo dolar.'}</p>
+      <ul>
+        {OWASP.map((c) => {
+          const now = coverage(c, scans);
+          return (
+            <li key={c.id} className={now.state}>
+              <b>{now.state === 'acik' ? `${now.count} açık` : STATE[now.state]}</b>
+              <div>
+                <h4>{c.id} {c.name}</h4>
+                <small>{detail(c, now)}</small>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Kanıttaki CVE numaralarını açıklamalarına bağlar. */
+const withLinks = (text: string) =>
+  text.split(/(CVE-\d{4}-\d+)/).map((part, i) =>
+    i % 2 ? <a key={i} href={`https://nvd.nist.gov/vuln/detail/${part}`} target="_blank" rel="noreferrer">{part}</a> : part);
+
 export function Report({ onGo }: Go) {
-  const { found, isRecord, go, scan, played } = useStore();
+  const { found, isRecord, go, scan, played, seen } = useStore();
   const [shown, setShown] = useState(0);
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -137,7 +203,7 @@ export function Report({ onGo }: Go) {
     return () => cancelAnimationFrame(id);
   }, []);
   const list = scan.findings.filter((f) => !played || found.includes(f.id)).sort(bySeverity);
-  const unclear = scan.checks.filter((c) => c.result === 'belirsiz').map((c) => c.name);
+  const unclear = scan.checks.filter(unsettled);
   const clean = scan.checks.filter((c) => c.result === 'temiz').map((c) => c.name);
   const sec = Math.round(game.time);
   return (
@@ -146,7 +212,7 @@ export function Report({ onGo }: Go) {
         <aside>
           {played ? (
             <>
-              <h2 ref={head} tabIndex={-1}>{scan.raid ? 'Baskın savuşturuldu' : 'Bölüm temizlendi'}</h2>
+              <h2 ref={head} tabIndex={-1}>{scan.raid ? 'Baskın savuşturuldu' : unclear.length ? 'Bölüm bitti' : 'Bölüm temizlendi'}</h2>
               <div className="rank" aria-label={`Derece ${rank()}`}>{rank()}</div>
               <p className="total">{num(shown)}</p>
               {isRecord && <p className="record">Yeni rekor!</p>}
@@ -164,20 +230,26 @@ export function Report({ onGo }: Go) {
           <button onClick={() => go(scan.raid ? 'title' : 'select')}>{scan.raid ? 'Kaleye dön' : 'Başka avcı seç'}</button>
         </aside>
         <div className="findings">
-          <h3>{list.length ? `${scan.target} için düzeltilecekler` : `${scan.target} için açık bulunmadı`}</h3>
+          <h3>{list.length ? `${scan.target} için düzeltilecekler` : unclear.length ? `${scan.target}: ${clean.length} kontrol temiz, ${unclear.length} kontrol sonuçsuz` : `${scan.target} için açık bulunmadı`}</h3>
           <ol>
             {list.map((f) => (
               <li key={f.id}>
                 <span className="sev" style={{ background: SEVERITY[f.severity].color }}>{SEVERITY[f.severity].label}</span>
-                <div><h4>{f.title}</h4><p>{f.fix}</p><small>{f.evidence}</small></div>
+                <div>
+                  <h4>{f.title}</h4>
+                  <p>{f.fix}</p>
+                  <small>{withLinks(f.evidence)}</small>
+                  <small>OWASP {owaspOf(f, scan.stage).id}: {owaspOf(f, scan.stage).name}</small>
+                </div>
               </li>
             ))}
           </ol>
+          {unclear.length > 0 && <Unsettled checks={unclear} />}
+          {!scan.raid && <OwaspCoverage scans={seen.filter((s) => s.target === scan.target)} />}
           {scan.real ? (
             <div className="note">
               {scan.raid && <p>Bu baskında yalnızca nöbetin bulduğu yeni açıklar var. Bütün liste için bu avcıyla yeniden tara.</p>}
               {clean.length > 0 && <p>Temiz: {clean.join(', ')}.</p>}
-              {unclear.length > 0 && <p>Sonuç alınamadı: {unclear.join(', ')}.</p>}
               <p>
                 {new Date(scan.scannedAt!).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' })} tarihinde yalnızca {characterOf(scan.stage).topic} tarandı. {characterOf(scan.stage).limit}
                 {list.length > 0 && ' Oyunda yenmek siteyi düzeltmez: önerileri sunucunda uygula, sonra yeniden tara.'}

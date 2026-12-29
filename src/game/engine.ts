@@ -38,6 +38,10 @@ export interface Skill {
   cooldown: number;
   /** Dalganın yaratıkları dondurduğu süre; atışları da yok eder. */
   freeze?: number;
+  /** Vuruşla birlikte giden ses dalgasının menzili. */
+  bolt?: number;
+  /** Vuruş iki yanına birden değer. */
+  around?: boolean;
 }
 export const SKILLS: Record<StageId, Skill> = {
   sovalye: { run: 8.5, jumps: 1, reach: 2.3, lunge: 0, guards: false, scan: 8, cooldown: 1.1 },
@@ -46,6 +50,8 @@ export const SKILLS: Record<StageId, Skill> = {
   ulak: { run: 8.8, jumps: 1, reach: 2.4, lunge: 0, guards: false, glide: 4, scan: 8, cooldown: 1.1 },
   hazine: { run: 8.5, jumps: 1, reach: 2.2, lunge: 0, guards: false, scan: 13, cooldown: 0.7 },
   antikaci: { run: 7.9, jumps: 1, reach: 2.5, lunge: 0, guards: false, scan: 8, cooldown: 2.2, freeze: 1.7 },
+  tercuman: { run: 8.3, jumps: 1, reach: 1.7, lunge: 0, guards: false, scan: 8, cooldown: 1.1, bolt: 9 },
+  simyaci: { run: 8.5, jumps: 1, reach: 2.1, lunge: 0, guards: false, scan: 8, cooldown: 1.1, around: true },
 };
 
 /** Kırılan vazo, sandık ve kasanın parçaları. */
@@ -56,16 +62,18 @@ const DEBRIS: Record<StageId, string[]> = {
   ulak: ['#c99a5b', '#f6efe0', '#d93a2b'],
   hazine: ['#c8643c', '#f5b82e', '#7be0d0'],
   antikaci: ['#6b3a22', '#c9962f', '#f3e6c0'],
+  tercuman: ['#24479c', '#f6efe0', '#b23a48'],
+  simyaci: ['#cfeee6', '#9be22d', '#8a5a34'],
 };
 
 /** Her yaratık dört temel davranıştan birini kullanır. */
 type Behavior = 'hamle' | 'zipla' | 'dal' | 'kac';
 const BEHAVIOR: Record<Creature, Behavior> = {
   kaplumbaga: 'hamle', sertifika: 'hamle', yilan: 'hamle', truva: 'hamle', yengec: 'hamle', ahtapot: 'hamle',
-  zarf: 'hamle', mumya: 'hamle', taklit: 'hamle', robot: 'hamle',
-  kilit: 'zipla', kurabiye: 'zipla', fici: 'zipla', pul: 'zipla', orumcek: 'zipla', disli: 'zipla',
-  zincir: 'dal', hayalet: 'dal', papagan: 'dal', marti: 'dal', guvercin: 'dal', yarasa: 'dal', guguk: 'dal',
-  hirsiz: 'kac', korsan: 'kac', maskeli: 'kac', kostebek: 'kac', fare: 'kac',
+  zarf: 'hamle', mumya: 'hamle', taklit: 'hamle', robot: 'hamle', sfenks: 'hamle', sise: 'hamle', kazan: 'hamle',
+  kilit: 'zipla', kurabiye: 'zipla', fici: 'zipla', pul: 'zipla', orumcek: 'zipla', disli: 'zipla', tablet: 'zipla', balcik: 'zipla',
+  zincir: 'dal', hayalet: 'dal', papagan: 'dal', marti: 'dal', guvercin: 'dal', yarasa: 'dal', guguk: 'dal', cekirge: 'dal', sinek: 'dal',
+  hirsiz: 'kac', korsan: 'kac', maskeli: 'kac', kostebek: 'kac', fare: 'kac', cin: 'kac', homunkulus: 'kac',
 };
 
 export type EnemyKind = 'bocek' | 'guve' | Creature;
@@ -99,6 +107,8 @@ export interface Enemy {
 export interface Vase { id: number; x: number; y: number; broken: boolean; clink: number }
 export interface Coin { id: number; x: number; y: number; taken: boolean }
 export interface Shot { x: number; y: number; vx: number; vy: number; gravity: number; life: number; look: 'muhur' | 'dalga' }
+/** Tercüman'ın ses dalgası. */
+export interface Bolt { x: number; y: number; dir: 1 | -1; life: number }
 export interface Particle { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; color: string }
 export interface Popup { id: number; x: number; y: number; t: number; text: string }
 
@@ -120,9 +130,12 @@ const SIZE: Record<EnemyKind, [number, number]> = {
   zarf: [1.5, 1.2], guvercin: [1.2, 1.1], pul: [1.2, 1.3], maskeli: [1, 1.6],
   yarasa: [1.2, 1], mumya: [1.1, 1.7], orumcek: [1.5, 1], taklit: [1.5, 1.4], kostebek: [1.2, 1.2],
   robot: [1.3, 1.7], guguk: [1.2, 1.2], disli: [1.3, 1.4], fare: [1.2, 1],
+  tablet: [1.2, 1.5], sfenks: [1.6, 1.5], cekirge: [1.3, 1], cin: [1.1, 1.6],
+  balcik: [1.4, 1.1], sise: [1.1, 1.5], kazan: [1.6, 1.4], sinek: [1.2, 1], homunkulus: [1, 1.4],
 };
 const hpOf = (kind: EnemyKind) => (kind === 'bocek' || kind === 'guve' ? 1 : BEHAVIOR[kind] === 'kac' ? 2 : 3);
 const BOSS_HP = 10;
+const BOLT_SPEED = 20;
 const BOSS_SIZE: [number, number] = [2, 2.4];
 
 export class Game {
@@ -152,6 +165,7 @@ export class Game {
   vases: Vase[];
   coins: Coin[];
   shots: Shot[] = [];
+  bolts: Bolt[] = [];
   particles: Particle[] = [];
   popups: Popup[] = [];
   events: GameEvent[] = [];
@@ -256,6 +270,7 @@ export class Game {
     if (this.phase !== 'won') {
       for (const e of this.enemies) this.stepEnemy(e);
       this.stepShots();
+      this.stepBolts();
     }
     if (active) this.collide();
     this.enemies = this.enemies.filter((e) => e.hp > 0);
@@ -273,6 +288,7 @@ export class Game {
     this.p.hurtT = 99;
     this.combo = 0;
     this.shots = [];
+    this.bolts = [];
     this.toSafe();
     this.setPhase('play');
   }
@@ -335,6 +351,8 @@ export class Game {
       p.attackId++;
       if (this.skill.lunge) p.vx = p.dir * this.skill.lunge;
       this.sfx('slash');
+      const { bolt } = this.skill;
+      if (bolt) this.bolts.push({ x: p.x + p.dir * 0.6, y: p.y + 0.5, dir: p.dir, life: bolt / BOLT_SPEED });
     }
 
     const { glide } = this.skill;
@@ -644,12 +662,29 @@ export class Game {
     this.shots = this.shots.filter((s) => s.life > 0);
   }
 
+  private stepBolts() {
+    const solids = this.solids();
+    for (const b of this.bolts) {
+      b.life -= STEP;
+      b.x += b.dir * BOLT_SPEED * STEP;
+      if (solids.some((s) => !s.oneWay && overlap(b.x, b.y, 0.4, 0.6, s.x + s.w / 2, s.y, s.w, s.h))) b.life = 0;
+    }
+    this.bolts = this.bolts.filter((b) => b.life > 0);
+  }
+
   private collide() {
     const p = this.p;
     const slash = p.attackT > 0.05 && p.attackT < 0.22;
-    const { reach } = this.skill;
-    const sx = p.x + p.dir * (0.2 + reach / 2);
-    const hits = (x: number, y: number, w: number, h: number) => slash && overlap(sx, p.y - 0.2, reach, 2.3, x, y, w, h);
+    const { reach, around } = this.skill;
+    const sx = around ? p.x : p.x + p.dir * (0.2 + reach / 2);
+    const sw = around ? reach * 2 : reach;
+    /** Ses dalgası ilk değdiği şeyde söner. */
+    const hits = (x: number, y: number, w: number, h: number) => {
+      if (slash && overlap(sx, p.y - 0.2, sw, 2.3, x, y, w, h)) return true;
+      const bolt = this.bolts.find((b) => b.life > 0 && overlap(b.x, b.y - 0.3, 0.9, 1.4, x, y, w, h));
+      if (bolt) bolt.life = 0;
+      return !!bolt;
+    };
 
     for (const v of this.vases) {
       v.clink = Math.max(0, v.clink - STEP);
@@ -717,7 +752,7 @@ export class Game {
     this.burst(e.x, e.y + e.h / 2, 7, ['#ffffff', '#f5b82e']);
     if (!e.boss) {
       e.stun = Math.max(e.stun, 0.25);
-      e.x = Math.max(e.x0, Math.min(e.x1, e.x + this.p.dir * 0.5));
+      e.x = Math.max(e.x0, Math.min(e.x1, e.x + (this.skill.around && e.x < this.p.x ? -1 : this.skill.around ? 1 : this.p.dir) * 0.5));
     }
     if (e.hp > 0) return;
     this.sfx('pop');

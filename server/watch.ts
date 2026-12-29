@@ -4,7 +4,7 @@
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { bySeverity, STAGE_IDS, WATCH_HOURS, worse, type Finding, type Scan, type StageId, type Watch } from '../src/data/scan.ts';
+import { bySeverity, STAGE_IDS, unsettled, WATCH_HOURS, worse, type Finding, type Scan, type StageId, type Watch } from '../src/data/scan.ts';
 import { ScanError } from './collect.ts';
 
 const HOUR = 3_600_000;
@@ -30,7 +30,7 @@ export function isNews(f: Finding, old: Finding[]): boolean {
 /** Yeni taramayı eski sonuçla birleştirir. İlk taramada kıyas olmadığı için hiçbir şey yeni sayılmaz. */
 export function compare(scan: Scan, old?: Result): Result {
   // Sonuç alınamayan kontroldeki eski bulgu kapanmış sayılmaz, yoksa sonraki taramada yanlış alarm verirdi.
-  const unclear = new Set(scan.checks.filter((c) => c.result === 'belirsiz').map((c) => c.name));
+  const unclear = new Set(scan.checks.filter(unsettled).map((c) => c.name));
   const kept = (old?.findings ?? []).filter((o) => o.check && unclear.has(o.check) && !scan.findings.some((f) => f.id === o.id));
   const findings = [...scan.findings, ...kept].sort(bySeverity);
   const fresh = old ? findings.filter((f) => old.fresh.some((o) => o.id === f.id) || isNews(f, old.findings)) : [];

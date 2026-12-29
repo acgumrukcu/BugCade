@@ -23,6 +23,8 @@ interface State {
   screen: Screen;
   hero: CharacterId;
   scan: Scan;
+  /** Bu oturumda her site ve avcı için son tam tarama; rapordaki OWASP kapsamı bunlardan çıkar. */
+  seen: Scan[];
   /** false: rapor, oynanmadan açıldı. */
   played: boolean;
   credits: number;
@@ -57,6 +59,10 @@ export const raidsOf = (watches: Watch[] | null): Scan[] =>
     stage: r.stage, target: w.host, real: true, raid: true, scannedAt: r.at, findings: r.fresh, checks: [],
   })));
 
+/** Baskın yalnızca yeni açıkları taşıdığı için tam tarama sayılmaz. */
+const remember = (seen: Scan[], scan: Scan) =>
+  scan.raid ? seen : [...seen.filter((s) => s.target !== scan.target || s.stage !== scan.stage), scan];
+
 const BEST_KEY = 'bugcade.best';
 const readBest = () => {
   try {
@@ -77,6 +83,7 @@ export const useStore = create<State>((set, get) => ({
   screen: 'title',
   hero: 'sovalye',
   scan: SAMPLES.sovalye,
+  seen: [],
   played: false,
   credits: 3,
   best: readBest(),
@@ -108,10 +115,10 @@ export const useStore = create<State>((set, get) => ({
     }));
   },
   enter: (scan) => {
-    set({ scan, hero: scan.stage });
+    set((s) => ({ scan, hero: scan.stage, seen: remember(s.seen, scan) }));
     get().startRun();
   },
-  skipToReport: (scan) => set({ scan, hero: scan.stage, screen: 'report', played: false, isRecord: false }),
+  skipToReport: (scan) => set((s) => ({ scan, hero: scan.stage, seen: remember(s.seen, scan), screen: 'report', played: false, isRecord: false })),
   setHud: (hud) => set({ hud }),
   setBanner: (banner) => set({ banner }),
   setSplash: (splash) => set((s) => ({ splash, found: splash ? [...s.found, splash.id] : s.found })),

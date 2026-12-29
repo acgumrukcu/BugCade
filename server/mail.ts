@@ -101,7 +101,7 @@ export async function scanMail(target: Target, onCheck: OnCheck = () => {}): Pro
   /** Sorgu başarısızsa kontrol belirsiz sayılır, "kayıt yok" denmez. */
   const check = async (name: string, look: () => Promise<Finding[] | Check['result']>) => {
     const out = await look().catch(() => 'belirsiz' as const);
-    if (typeof out === 'string') report(name, out);
+    if (typeof out === 'string') report(name, out, [], name === 'DKIM' ? 'DKIM kaydı sık kullanılan adlarda bulunamadı. Posta sağlayıcının panelinden DKIM’in açık olduğuna bak.' : 'DNS sorgusu yanıtsız kaldı. Biraz sonra yeniden tara.');
     else report(name, 'temiz', out);
   };
 

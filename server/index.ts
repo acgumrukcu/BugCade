@@ -7,7 +7,7 @@ import { createApi } from './api.ts';
 import { notify } from './notify.ts';
 
 const root = join(import.meta.dirname, '..');
-const port = Number(process.env.PORT) || 4173;
+const port = Number(process.env.PORT) || 4174;
 const page = readFileSync(join(root, 'dist', 'index.html'));
 const api = createApi({ dir: join(root, '.bugcade'), notify });
 

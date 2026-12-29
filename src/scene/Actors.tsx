@@ -6,7 +6,7 @@ import {
 import { ATTACK_TIME, type Enemy } from '../game/engine';
 import { game, useStore } from '../game/store';
 import { Hero, type Pose } from './Hero';
-import { COIN, CRITTERS, SHOCK, STAMP } from './models';
+import { COIN, CRITTERS, SHOCK, SOUND, STAMP } from './models';
 import { C } from './palette';
 import { label } from './textures';
 import { THEMES } from './themes';
@@ -28,11 +28,14 @@ function heroPose(): Pose {
 }
 
 const slashGeo = new RingGeometry(1, 2.1, 14, 1, -1.1, 2.4);
+/** Simyacı'nın iki yanına sıçrayan iksiri. */
+const splashGeo = new RingGeometry(1.2, 2.1, 9, 1);
 
 export function Player() {
   const root = useRef<Group>(null!);
   const slash = useRef<Mesh>(null!);
-  const mat = useMemo(() => new MeshBasicMaterial({ color: '#ffffff', transparent: true, side: DoubleSide }), []);
+  const { around } = game.skill;
+  const mat = useMemo(() => new MeshBasicMaterial({ color: around ? '#c4f56a' : '#ffffff', transparent: true, side: DoubleSide }), [around]);
   useFrame(() => {
     const p = game.p;
     const splash = !!useStore.getState().splash;
@@ -44,14 +47,14 @@ export function Player() {
     const k = p.attackT / ATTACK_TIME;
     slash.current.visible = !splash && k > 0.15 && k < 0.95;
     slash.current.position.set(p.x + p.dir * 0.1, p.y + 0.9, 1);
-    slash.current.scale.set(p.dir * (game.skill.reach / 2.3), 1, 1);
-    slash.current.rotation.z = p.dir * (1.1 - k * 1.5);
+    slash.current.scale.set(p.dir * (game.skill.reach / 2.3) * (around ? 0.4 + k : 1), around ? 0.3 + k * 0.3 : 1, 1);
+    slash.current.rotation.z = around ? 0 : p.dir * (1.1 - k * 1.5);
     mat.opacity = 0.85 * (1 - k);
   });
   return (
     <>
       <group ref={root}><Hero id={game.scan.stage} pose={heroPose} /></group>
-      <mesh ref={slash} geometry={slashGeo} material={mat} />
+      <mesh ref={slash} geometry={around ? splashGeo : slashGeo} material={mat} />
     </>
   );
 }
@@ -158,6 +161,7 @@ export function Props() {
   const coins = useRef<InstancedMesh>(null!);
   const stamps = useRef<InstancedMesh>(null!);
   const shocks = useRef<InstancedMesh>(null!);
+  const waves = useRef<InstancedMesh>(null!);
   const bits = useRef<InstancedMesh>(null!);
   const bitMat = useMemo(() => new MeshBasicMaterial(), []);
 
@@ -184,12 +188,14 @@ export function Props() {
     }
     stamps.current.count = a;
     shocks.current.count = b;
+    game.bolts.forEach((s, i) => put(waves.current, i, s.x, s.y + 0.3, 0.5, 0.75 + (Math.floor(t * 20) % 2) * 0.15, s.dir > 0 ? 0 : Math.PI));
+    waves.current.count = game.bolts.length;
     game.particles.forEach((q, i) => {
       put(bits.current, i, q.x, q.y, q.z, q.size * Math.min(1, (q.life / q.max) * 2), q.life * 9, q.life * 7);
       bits.current.setColorAt(i, tint.set(q.color));
     });
     bits.current.count = game.particles.length;
-    for (const m of [vases, coins, stamps, shocks, bits]) m.current.instanceMatrix.needsUpdate = true;
+    for (const m of [vases, coins, stamps, shocks, waves, bits]) m.current.instanceMatrix.needsUpdate = true;
     if (bits.current.instanceColor) bits.current.instanceColor.needsUpdate = true;
   });
 
@@ -199,6 +205,7 @@ export function Props() {
       <instancedMesh ref={coins} args={[voxGeo(COIN), voxMat, game.coins.length]} frustumCulled={false} />
       <instancedMesh ref={stamps} args={[voxGeo(STAMP), voxMat, 16]} castShadow frustumCulled={false} />
       <instancedMesh ref={shocks} args={[voxGeo(SHOCK), voxMat, 8]} frustumCulled={false} />
+      <instancedMesh ref={waves} args={[voxGeo(SOUND), voxMat, 4]} frustumCulled={false} />
       <instancedMesh ref={bits} args={[undefined, bitMat, 260]} frustumCulled={false}><boxGeometry args={[1, 1, 1]} /></instancedMesh>
     </>
   );

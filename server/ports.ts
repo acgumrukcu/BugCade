@@ -146,7 +146,7 @@ export async function scanPorts(target: Target, onCheck: OnCheck = () => {}): Pr
         evidence: free ? `${list}: kimlik sormadan yanıt verdi` : `${list} açık`,
       }];
     }
-    report(check, result, found);
+    report(check, result, found, 'Site bir CDN arkasında: görünen portlar sunucunun değil CDN’in.');
   }
   if (!anyReply) throw new ScanError(`${host} (${ip}) hiçbir portta yanıt vermedi. Sunucu kapalı ya da bağlantın engelleniyor olabilir.`);
   return { stage: 'kapi', target: host, real: true, scannedAt: new Date().toISOString(), findings: findings.sort(bySeverity), checks };

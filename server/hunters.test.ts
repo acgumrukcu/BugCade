@@ -111,7 +111,8 @@ describe('Antikacı', () => {
   const source = (over: Partial<VersionSource> = {}): VersionSource => ({
     advisories: async (libs) => Object.fromEntries(Object.keys(libs).filter((k) => k === 'jquery').map((k) => [k, [
       { severity: 'moderate', url: 'https://github.com/advisories/GHSA-aaaa' }, { severity: 'low', url: 'https://github.com/advisories/GHSA-bbbb' }]])),
-    wordpress: async (v) => (v === '5.0' ? 'insecure' : 'latest'), ...over,
+    wordpress: async (v) => (v === '5.0' ? 'insecure' : 'latest'),
+    cves: async (cpe) => (cpe.includes(':1.0.2k:') ? [{ id: 'CVE-2020-1971', score: 5.9 }] : []), aliases: async (g) => (g === 'GHSA-aaaa' ? 'CVE-2020-11022' : undefined), exploited: async () => new Set(), ...over,
   });
 
   it('kütüphane sürümünü adresten ve dosya başından okur', () => {
@@ -135,9 +136,10 @@ describe('Antikacı', () => {
     });
     let sent: unknown;
     const s = await scanOutdated({ host: 'localhost', port, versions: source({ advisories: (libs) => { sent = libs; return source().advisories(libs); } }) });
-    expect(ids(s)).toEqual(['lib-jquery', 'openssl', 'php', 'wordpress']);
+    expect(ids(s)).toEqual(['cve-openssl', 'lib-jquery', 'openssl', 'php', 'wordpress']);
     expect(sent).toEqual({ jquery: ['1.12.4'], axios: ['1.7.0'] });
     expect(s.findings.find((f) => f.id === 'lib-jquery')?.severity).toBe('orta');
+    expect(s.findings.find((f) => f.id === 'lib-jquery')).toMatchObject({ evidence: 'CVE-2020-11022, GHSA-bbbb' });
     expect(s.checks).toHaveLength(CHECK_COUNT.antikaci);
   });
 

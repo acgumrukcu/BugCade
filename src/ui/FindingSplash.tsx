@@ -1,5 +1,6 @@
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
+import { owaspOf } from '../data/owasp';
 import { SEVERITY, type Finding } from '../data/scan';
 import { TOUCH } from '../game/input';
 import { useStore } from '../game/store';
@@ -40,6 +41,7 @@ export function FindingSplash({ finding }: { finding: Finding }) {
   }, [finding]);
 
   const sev = SEVERITY[finding.severity];
+  const kind = owaspOf(finding, useStore((s) => s.scan.stage));
   return (
     <div ref={root} className="splash" role="dialog" aria-label="Açık bulundu">
       <div className="splash-flash" />
@@ -49,7 +51,7 @@ export function FindingSplash({ finding }: { finding: Finding }) {
         <h2>{finding.title}</h2>
         <p>{finding.summary}</p>
         <footer>
-          <span className="sev" style={{ background: sev.color }}>{sev.label}</span>
+          <span className="tags"><span className="sev" style={{ background: sev.color }}>{sev.label}</span> OWASP {kind.id}: {kind.name}</span>
           <span>{TOUCH ? 'Devam etmek için dokun' : 'Devam etmek için bir tuşa bas'}</span>
         </footer>
       </div>

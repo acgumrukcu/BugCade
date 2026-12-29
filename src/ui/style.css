@@ -48,7 +48,7 @@ section { position: absolute; inset: 0; }
 .roster h3 { font-size: 1.8rem; }
 .turn { font-family: sans-serif; font-size: 1.4rem; min-width: 64px; min-height: 64px; justify-self: end; }
 .turn ~ .turn { justify-self: start; }
-.roster nav { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; }
+.roster nav { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.4rem; }
 .roster nav button { display: grid; align-content: center; background: var(--navy); color: var(--white); padding: 0.3rem; box-shadow: none; font-size: 0.95rem; line-height: 1; }
 .roster nav button:hover { background: var(--cobalt); }
 .roster nav button:active { transform: none; }
@@ -121,6 +121,23 @@ kbd { font: inherit; background: var(--cobalt); color: #fff; padding: 0 0.4em; d
 .findings li { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: 0.8rem; }
 .findings h4 { font-size: 1.35rem; }
 .findings small { font-size: 0.95rem; color: #4a5a86; overflow-wrap: anywhere; }
+.findings li small { display: block; }
+.findings a { color: var(--cobalt); }
+.unsettled { margin: 0.4rem 0 0; }
+.findings .unsettled ul { list-style: none; padding: 0; margin-top: 0.7rem; display: grid; gap: 0.7rem; }
+.unsettled h3 { margin-bottom: 0.1rem; }
+.unsettled li b { font-weight: 400; line-height: 1; text-align: center; color: #fff; background: #5a6684; padding: 0.25em 0.3em 0.3em; height: max-content; }
+.owasp { margin-top: 1.4rem; border-top: 4px solid var(--navy); padding-top: 0.9rem; }
+.owasp h3 { margin-bottom: 0.2rem; }
+.findings .owasp ul { list-style: none; padding: 0; margin-top: 0.7rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0.6rem 1.1rem; }
+.findings .owasp li { grid-template-columns: 5.6em minmax(0, 1fr); gap: 0.6rem; }
+.owasp li b { font-weight: 400; line-height: 1; text-align: center; color: #fff; background: #5a6684; padding: 0.25em 0.3em 0.3em; height: max-content; }
+.owasp li.acik b { background: var(--coral); }
+.owasp li.temiz b { background: #1c7a4a; }
+.owasp li.yok b, .owasp li.baska b, .owasp li.gorulmez b { background: none; color: var(--navy); box-shadow: inset 0 0 0 3px #a9b6c9; }
+.findings .owasp h4 { font-size: 1.15rem; line-height: 1.05; }
+.warn { border-left: 8px solid var(--gold); padding-left: 0.7rem; }
+.splash-card .tags { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; align-items: center; }
 .note { margin-top: 1rem; color: var(--cobalt); display: grid; gap: 0.4rem; }
 
 /* Alan adı ve tarama */
@@ -138,7 +155,7 @@ code { font: 0.75em/1.4 ui-monospace, Menlo, Consolas, monospace; background: #d
 .checks { list-style: none; padding: 0; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 1rem; }
 .checks b { font-weight: 400; display: inline-block; min-width: 4em; text-align: center; color: #fff; background: #1c7a4a; margin-right: 0.3em; }
 .checks .acik b { background: var(--coral); }
-.checks .belirsiz b { background: #5a6684; }
+.checks .belirsiz b, .checks .yok b { background: #5a6684; }
 
 /* Nöbet kulesi */
 .title .row { justify-content: center; align-items: center; }
@@ -175,11 +192,14 @@ fieldset input:checked { background: var(--coral); box-shadow: inset 0 0 0 4px #
   .post li { grid-template-columns: 1fr; gap: 0; }
   .roster { grid-template-columns: 1fr 1fr; gap: 0.5rem; padding: 0 0.7rem 0.7rem; }
   .roster article { grid-column: 1 / -1; order: 1; }
-  .roster nav { order: 2; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .roster nav { order: 2; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .roster nav b { font-size: 0.95rem; }
   .roster nav span { display: none; }
   .turn { justify-self: start; min-height: 52px; }
   .turn ~ .turn { justify-self: end; }
   .report, .checks { grid-template-columns: 1fr; }
+  .findings .owasp li, .findings .unsettled li { grid-template-columns: 1fr; gap: 0.25rem; }
+  .owasp li b, .unsettled li b { justify-self: start; }
   .copy { grid-template-columns: minmax(0, 1fr) auto; }
   .copy span { grid-column: 1 / -1; }
   .hud-right .slots { flex-wrap: wrap; justify-content: flex-end; max-width: 9rem; margin-left: auto; }

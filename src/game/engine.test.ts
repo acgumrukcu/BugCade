@@ -20,7 +20,7 @@ function botInput(g: Game, tick: number, footing: number): Input {
   let goal = target?.x ?? g.level.bossTriggerX + 4;
   let goalY = target && !target.boss ? target.floor : 0;
   // Tek zıplamayla yetişilmeyen hedefe önce hedefe en yakın basamaktan çıkılır.
-  if (goalY > footing + 2.7) {
+  if (goalY > footing + 2.7 && Math.abs(goal - p.x) < 14) {
     const mid = (s: Solid) => s.x + s.w / 2;
     const step = g.level.solids.filter((s) => s.y + s.h > footing + 0.5 && s.y + s.h <= footing + 2.7).sort((a, b) => Math.abs(mid(a) - goal) - Math.abs(mid(b) - goal))[0];
     if (step) [goal, goalY] = [mid(step), step.y + step.h];
@@ -113,6 +113,8 @@ describe('oyun kuralları', () => {
     ulak: ['zarf', 'guvercin', 'pul', 'maskeli'],
     hazine: ['taklit', 'yarasa', 'orumcek', 'mumya', 'kostebek'],
     antikaci: ['disli', 'guguk', 'robot', 'fare'],
+    tercuman: ['tablet', 'sfenks', 'cekirge', 'cin'],
+    simyaci: ['balcik', 'sise', 'sinek', 'kazan', 'homunkulus'],
   };
   const cases = STAGE_IDS.flatMap((stage) => Array.from({ length: Math.max(12, CHECK_COUNT[stage]) + 1 }, (_, n) => [stage, n] as const));
   it.each(cases)('%s: %i bulgulu tarama bitirilebilir', (stage, n) => {
@@ -167,6 +169,22 @@ describe('oyun kuralları', () => {
     const at = e.x;
     run(g, 0.8);
     expect(e.x).toBe(at);
+  });
+
+  it('Tercüman uzağa vurur, dalga duvarda söner; Simyacı arkasına da vurur', () => {
+    const hitAt = (stage: 'tercuman' | 'simyaci' | 'sovalye', dx: number) => {
+      const g = new Game(SAMPLES[stage]);
+      run(g, 2.4);
+      const e = g.enemies.find((x) => x.finding)!;
+      Object.assign(e, { hidden: false, stun: 99, floor: 0, y: 0, x: 3 + dx, x0: -9, x1: 99 });
+      g.enemies = [e];
+      g.vases = [];
+      g.p.x = 3;
+      run(g, 0.6, { attack: true });
+      return e.hp < e.maxHp;
+    };
+    expect([hitAt('tercuman', 4), hitAt('sovalye', 4), hitAt('tercuman', 11)]).toEqual([true, false, false]);
+    expect([hitAt('simyaci', -1.8), hitAt('sovalye', -1.8)]).toEqual([true, false]);
   });
 
   it('kalkan önden gelen atışı durdurur, şövalye durduramaz', () => {

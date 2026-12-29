@@ -62,7 +62,7 @@ export async function scanFiles(target: Target, onCheck: OnCheck = () => {}): Pr
       if (!page || page.status === 429 || page.status >= 500) unclear = true;
       else if (page.status === 200 && match.test(page.body)) open.push(path);
     }
-    report(check, unclear ? 'belirsiz' : 'temiz', open.length ? [{ ...finding, items: open, evidence: `${open.join(', ')} açılıyor` }] : []);
+    report(check, unclear ? 'belirsiz' : 'temiz', open.length ? [{ ...finding, items: open, evidence: `${open.join(', ')} açılıyor` }] : [], 'Site bu isteklerin bir kısmına yanıt vermedi ya da engelledi. Güvenlik duvarı kesiyor olabilir.');
   }
   return { stage: 'hazine', target: target.host, real: true, scannedAt: new Date().toISOString(), findings: findings.sort(bySeverity), checks };
 }

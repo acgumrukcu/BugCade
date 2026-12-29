@@ -1,4 +1,4 @@
-import type { Check, Finding } from '../src/data/scan.ts';
+import { unsettled, type Check, type Finding } from '../src/data/scan.ts';
 import type { Dns } from './mail.ts';
 import type { VersionSource } from './outdated.ts';
 
@@ -11,6 +11,8 @@ export interface Target {
   /** Testlerde DNS ve dış sürüm kaynakları yerine geçer. */
   dns?: Dns;
   versions?: VersionSource;
+  /** Simyacı'nın öncelikle deneyeceği, kullanıcının yazdığı adresler. */
+  addresses?: string[];
 }
 
 /** Kullanıcıya olduğu gibi gösterilebilen hata. */
@@ -22,8 +24,9 @@ export type OnCheck = (check: Check) => void;
 export function collector(onCheck: OnCheck) {
   const findings: Finding[] = [];
   const checks: Check[] = [];
-  const report = (name: string, result: Check['result'], found: Finding[] = []) => {
+  const report = (name: string, result: Check['result'], found: Finding[] = [], why = 'Siteden net yanıt gelmedi.') => {
     const check: Check = { name, result: found.length ? 'acik' : result };
+    if (unsettled(check)) check.why = why;
     findings.push(...found.map((f) => ({ ...f, check: name })));
     checks.push(check);
     onCheck(check);

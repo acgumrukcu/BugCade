@@ -131,6 +131,45 @@ export const brassPlate = repeat((x, y) => {
   return (a + b) % 16 === 5 ? '#dcb350' : '#c9962f';
 });
 
+/** Altın yıldızlı lacivert sırlı tuğla. */
+export const lapisBrick = repeat((x, y) => {
+  const row = y >> 3;
+  const sx = (x + (row % 2) * 8) % 16;
+  if (y % 8 === 0 || sx === 0) return '#152c66';
+  if (y % 8 === 1) return '#4f78d0';
+  const [u, v] = [Math.abs(sx - 8), Math.abs((y % 8) - 4)];
+  if ((row + ((x + (row % 2) * 8) >> 4)) % 2 === 0 && u + v < 3 && (u === 0 || v === 0)) return C.gold;
+  return noise(x >> 1, y >> 1) > 0.75 ? '#2f59b8' : '#24479c';
+});
+/** Çivi yazılı kil tuğla. */
+export const clayBrick = repeat((x, y) => {
+  const row = Math.floor(y / 11);
+  const sx = (x + row * 8) % 16;
+  if (y % 11 === 0 || y === 31 || sx === 0) return '#a2683c';
+  if (y % 11 === 1) return '#efc490';
+  const mark = (y % 11 === 4 || y % 11 === 7) && sx > 3 && sx < 13 && noise(x, row + (y % 11)) > 0.45;
+  return mark ? '#b57a48' : noise(x >> 2, y >> 1) > 0.7 ? '#d6a06a' : '#dfae78';
+});
+/** Üstünden asit sızmış laboratuvar karosu. */
+export const labTile = repeat((x, y) => {
+  const [a, b] = [x % 8, y % 8];
+  if (a === 0 || b === 0) return noise(x >> 3, y >> 3) > 0.72 ? '#9be22d' : '#4a3560';
+  return ((x >> 3) + (y >> 3)) % 2 ? (a === 1 || b === 1 ? '#d9cde6' : '#c4b4d6') : a === 1 || b === 1 ? '#9c86b8' : '#8a73a8';
+});
+/** Renkli şişe dizili dolap. */
+export const bottleShelf = repeat((x, y) => {
+  const [a, b] = [x % 8, y % 16];
+  if (b < 3) return b === 1 ? '#a3683c' : '#5c3420';
+  const h = 7 + Math.floor(noise(x >> 3, y >> 4) * 5);
+  const up = 16 - b;
+  const body = up <= h - 3 && a > 0 && a < 7;
+  const neck = up > h - 3 && up <= h && a > 2 && a < 5;
+  if (!body && !neck) return '#33203f';
+  if (neck) return up === h ? '#8a5a34' : '#cfeee6';
+  if (a === 2 && up > 1) return '#f4fff0';
+  return ['#e05a9c', '#9be22d', '#3fb8c8', '#f5b82e'][Math.floor(noise((x >> 3) + 3, (y >> 4) + 5) * 4)];
+});
+
 const cache = new Map<string, { map: Texture; ratio: number }>();
 /** Sahnedeki piksel yazılar (puanlar, "Önce tara!"). */
 export function label(text: string) {

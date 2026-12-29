@@ -1,12 +1,12 @@
 import type { Texture } from 'three';
 import type { Scan, StageId } from '../data/scan';
 import {
-  BALLOON, BANNER, CHEST, CLOCK, CLOCK_TOWER, CLOUD, COG, CRATE, CRYSTAL, CYPRESS, GASLAMP, GEARS, ISLAND, LANTERN, LIGHTHOUSE, MAST,
-  MUSHROOM, PARCEL, PILLAR, PINWHEEL, PLANE_TREE, POSTBOX, ROCKS, SHIP, STALACTITE, TOWER, TULIP, URN, VASE, WALL,
+  ALEMBIC, BABEL, BALLOON, BANNER, BOOKS, CANDLE, CHEST, CLOCK, CLOCK_TOWER, CLOUD, COG, CRATE, CRYSTAL, CYPRESS, FLASK, GASLAMP, GEARS, ISLAND, LANTERN, LIGHTHOUSE, MAST,
+  MUSHROOM, PALM, PAPYRUS, PARCEL, PILLAR, PIPES, PINWHEEL, PLANE_TREE, POSTBOX, ROCKS, SHELVES, SHIP, STALACTITE, TOWER, TULIP, URN, VASE, VAT, WALL, ZIGGURAT,
 } from './models';
 import { C } from './palette';
 import {
-  airmail, brassPlate, caveRock, deckWood, envelopeTile, glyphStone, kilimGreen, kilimRed, parquet, quayStone, tileBlue, tileWhite,
+  airmail, bottleShelf, brassPlate, caveRock, clayBrick, deckWood, envelopeTile, glyphStone, kilimGreen, kilimRed, labTile, lapisBrick, parquet, quayStone, tileBlue, tileWhite,
 } from './textures';
 import type { Vox } from './voxel';
 
@@ -70,6 +70,18 @@ export const THEMES: Record<StageId, Theme> = {
     ground: parquet, block: brassPlate, trim: '#e9d9a8', water: '#4d5a2a', far: '#94a24c', cloud: '#eef0c0', above: CLOUD, arch: '#4a2718',
     tree: GASLAMP, flower: COG, disguise: CLOCK,
     near: { parts: GEARS, every: 19, y: -2 }, tall: { parts: CLOCK_TOWER, every: 24, y: -8 },
+  },
+  tercuman: {
+    sky: '#f29ab0', fog: '#f8bfc4', ambient: ['#fff0ea', '#b07a98', 1.65], sun: ['#ffe6c0', 2.5],
+    ground: clayBrick, block: lapisBrick, trim: C.gold, water: '#2f8f9c', far: '#d97a98', cloud: '#fff0ec', above: CLOUD, arch: '#1c3578',
+    tree: PALM, flower: PAPYRUS, disguise: BOOKS,
+    near: { parts: ZIGGURAT, every: 24, y: -3 }, tall: { parts: BABEL, every: 29, y: -5 },
+  },
+  simyaci: {
+    sky: '#4c2a66', fog: '#66407f', ambient: ['#f0dcff', '#5f7a4a', 1.75], sun: ['#fff0d0', 2.2],
+    ground: labTile, block: bottleShelf, trim: '#a3683c', water: '#9be22d', far: '#7d5599', cloud: '#5e3a78', above: PIPES, arch: '#33203f',
+    tree: ALEMBIC, flower: CANDLE, disguise: FLASK,
+    near: { parts: SHELVES, every: 19, y: -3 }, tall: { parts: VAT, every: 18, y: -5 },
   },
 };
 

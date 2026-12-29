@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { characterOf, CHARACTERS } from '../data/characters';
 import { SAMPLES } from '../data/sampleScan';
-import { STAGE_IDS, WATCH_HOURS, type Scan, type StageId, type Watch } from '../data/scan';
+import { ACTIVE_STAGES, STAGE_IDS, WATCH_HOURS, type Scan, type StageId, type Watch } from '../data/scan';
 import { checkOwnership, findEngine, removeWatch, saveWatch, scanSoon, type Ownership } from '../game/scanApi';
 import { raidsOf, useStore } from '../game/store';
 import { Proof } from './Target';
@@ -51,7 +51,7 @@ export function WatchTower() {
   const [known, setKnown] = useState<string[] | null | undefined>();
   const [domain, setDomain] = useState('');
   const [every, setEvery] = useState<number>(24);
-  const [stages, setStages] = useState<StageId[]>(STAGE_IDS);
+  const [stages, setStages] = useState<StageId[]>(STAGE_IDS.filter((s) => !ACTIVE_STAGES.includes(s)));
   const [own, setOwn] = useState<Ownership>();
   const [tried, setTried] = useState(false);
   const [error, setError] = useState('');
@@ -114,7 +114,7 @@ export function WatchTower() {
                 <fieldset>
                   <legend>Kim nöbet tutsun?</legend>
                   {CHARACTERS.map((c) => (
-                    <label key={c.id}><input type="checkbox" checked={stages.includes(c.id)} onChange={() => flip(c.id)} />{c.name}</label>
+                    <label key={c.id}><input type="checkbox" checked={stages.includes(c.id)} onChange={() => flip(c.id)} />{c.name}{ACTIVE_STAGES.includes(c.id) && ' (deneme girdisi gönderir)'}</label>
                   ))}
                 </fieldset>
                 {error && <p className="error" role="alert">{error}</p>}

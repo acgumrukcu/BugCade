@@ -8,13 +8,17 @@ export type Creature =
   | 'yengec' | 'fici' | 'marti' | 'korsan' | 'ahtapot'
   | 'zarf' | 'guvercin' | 'pul' | 'maskeli'
   | 'yarasa' | 'mumya' | 'orumcek' | 'taklit' | 'kostebek'
-  | 'robot' | 'guguk' | 'disli' | 'fare';
+  | 'robot' | 'guguk' | 'disli' | 'fare'
+  | 'tablet' | 'sfenks' | 'cekirge' | 'cin'
+  | 'balcik' | 'sise' | 'kazan' | 'sinek' | 'homunkulus';
 
 /** Her bölüm ayrı bir tarama türü ve ayrı bir karakterdir. */
-export type StageId = 'sovalye' | 'kalkan' | 'kapi' | 'ulak' | 'hazine' | 'antikaci';
-export const STAGE_IDS: StageId[] = ['sovalye', 'kalkan', 'kapi', 'ulak', 'hazine', 'antikaci'];
+export type StageId = 'sovalye' | 'kalkan' | 'kapi' | 'ulak' | 'hazine' | 'antikaci' | 'tercuman' | 'simyaci';
+export const STAGE_IDS: StageId[] = ['sovalye', 'kalkan', 'kapi', 'ulak', 'hazine', 'antikaci', 'tercuman', 'simyaci'];
+/** Siteye deneme girdisi gönderen avcılar; nöbete ancak kullanıcı seçerse katılır. */
+export const ACTIVE_STAGES: StageId[] = ['simyaci'];
 /** Taramadaki kontrol sayısı; ilerleme çubuğu bunu kullanır. */
-export const CHECK_COUNT: Record<StageId, number> = { sovalye: 12, kalkan: 10, kapi: 12, ulak: 6, hazine: 10, antikaci: 6 };
+export const CHECK_COUNT: Record<StageId, number> = { sovalye: 12, kalkan: 10, kapi: 12, ulak: 6, hazine: 10, antikaci: 7, tercuman: 9, simyaci: 8 };
 
 export interface Finding {
   id: string;
@@ -34,9 +38,14 @@ export interface Finding {
 
 export interface Check {
   name: string;
-  /** belirsiz: bağlantı sorunu yüzünden sonuç alınamadı. */
-  result: 'temiz' | 'acik' | 'belirsiz';
+  /** belirsiz: denendi, sonuç alınamadı. yok: sitede denenecek bir yer bulunamadı. İkisi de temiz sayılmaz. */
+  result: 'temiz' | 'acik' | 'belirsiz' | 'yok';
+  /** Sonuç çıkmadıysa nedeni; kullanıcıya olduğu gibi gösterilir. */
+  why?: string;
 }
+
+/** Temiz ya da açık denemeyen kontrol. */
+export const unsettled = (c: Check) => c.result === 'belirsiz' || c.result === 'yok';
 
 export interface Scan {
   stage: StageId;

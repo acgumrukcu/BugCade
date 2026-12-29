@@ -120,6 +120,16 @@ const TRACKS: Record<StageId, Track> = {
     bpm: 128, root: 246.9, scale: [0, 2, 3, 5, 7, 8, 11], wave: 'pulse', snare: [1, 3, 5, 7], bass: [0, 4, 0, 4, 3, 0, 4, 0],
     lead: ['0.4.0.4.', '2.4.6.4.', '7.4.7.4.', '6.4.2...', '3.5.7.5.', '4.2.0.2.', '1.6.4.6.', '7...0...'],
   },
+  // Soru ve cevap: çift harmonik
+  tercuman: {
+    bpm: 122, root: 220, scale: [0, 1, 4, 5, 7, 8, 11], wave: 'square', snare: [3, 6], bass: [0, 0, 4, 0, 3, 3, 1, 0],
+    lead: ['0.12.1..', '4.56.5..', '2.34.3..', '1.21.0..', '7.65.6..', '5.43.4..', '3.21.2..', '1..0....'],
+  },
+  // Fokurtu: tam ton dizisi, kök hep kayar
+  simyaci: {
+    bpm: 140, root: 233.1, scale: [0, 2, 4, 6, 8, 10, 11], wave: 'pulse', snare: [2, 5], bass: [0, 0, 1, 1, 2, 2, 1, 0],
+    lead: ['0.3.1.4.', '2...5...', '1.4.2.5.', '3...6...', '7.5.6.4.', '5.3.4.2.', '3.1.2.1.', '0..6.0..'],
+  },
 };
 
 function compose({ bpm, root, scale, lead, bass, snare, wave: voice }: Track): string {

@@ -47,8 +47,8 @@ export async function loadWatches(): Promise<Watch[] | null> {
   }
 }
 
-export async function runScan(domain: string, stage: StageId, onCheck: (check: Check) => void): Promise<Scan> {
-  const reader = (await post('/api/tara', domain, { stage })).body!.pipeThrough(new TextDecoderStream()).getReader();
+export async function runScan(domain: string, stage: StageId, addresses: string, onCheck: (check: Check) => void): Promise<Scan> {
+  const reader = (await post('/api/tara', domain, { stage, addresses })).body!.pipeThrough(new TextDecoderStream()).getReader();
   let text = '';
   for (;;) {
     const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined }));

@@ -6,15 +6,17 @@ import { isOwned, loadSecret, lookupTxt, normalizeHost, recordFor, type TxtLooku
 import { ScanError, type OnCheck, type Target } from './collect.ts';
 import { scanFiles } from './files.ts';
 import { scanHeaders } from './headers.ts';
+import { scanInjection } from './inject.ts';
 import { scanMail } from './mail.ts';
 import { scanOutdated } from './outdated.ts';
 import { scanPorts } from './ports.ts';
+import { scanApi } from './rest.ts';
 import { scanHost } from './scanner.ts';
 import { createWatch } from './watch.ts';
 
 const SCANNERS: Record<StageId, (target: Target, onCheck: OnCheck) => Promise<Scan>> = {
   sovalye: scanHost, kalkan: scanHeaders, kapi: scanPorts,
-  ulak: scanMail, hazine: scanFiles, antikaci: scanOutdated,
+  ulak: scanMail, hazine: scanFiles, antikaci: scanOutdated, tercuman: scanApi, simyaci: scanInjection,
 };
 
 export interface ApiOptions {
@@ -85,7 +87,7 @@ export function createApi({ dir, lookup = lookupTxt, target = (host) => ({ host 
     if (path === '/api/nobet' && req.method === 'GET') return json(200, watch.list());
     if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json')) return json(404, { message: 'Bulunamadı.' });
 
-    const body = (await readBody(req).catch(() => undefined)) as { domain?: unknown; stage?: unknown; every?: unknown; stages?: unknown } | undefined;
+    const body = (await readBody(req).catch(() => undefined)) as { domain?: unknown; stage?: unknown; every?: unknown; stages?: unknown; addresses?: unknown } | undefined;
     const host = normalizeHost(body?.domain);
     if (!host) return json(400, { message: 'Bu bir alan adına benzemiyor. Örnek: magaza.com' });
 
@@ -120,11 +122,12 @@ export function createApi({ dir, lookup = lookupTxt, target = (host) => ({ host 
     if (!(await isOwned(host, secret, lookup))) return json(403, { message: 'Bu alan adının sana ait olduğu doğrulanmadı.' });
     if (lock.busy) return json(429, { message: 'Nöbet ya da başka bir tarama sürüyor. Bir iki dakika sonra yeniden dene.' });
 
+    const addresses = typeof body?.addresses === 'string' ? body.addresses.split(/\s+/).filter(Boolean).slice(0, 5) : [];
     lock.busy = true;
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
     const send = (m: ScanMessage) => res.write(`${JSON.stringify(m)}\n`);
     try {
-      const scan = { ...(await SCANNERS[stage](target(host), (check) => send({ type: 'adim', check }))), target: host };
+      const scan = { ...(await SCANNERS[stage]({ ...target(host), addresses }, (check) => send({ type: 'adim', check }))), target: host };
       remember(host);
       watch.record(scan);
       send({ type: 'sonuc', scan });

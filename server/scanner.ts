@@ -151,7 +151,7 @@ export async function scanHost(target: Target, onCheck: OnCheck = () => {}): Pro
     report('Sertifika süresi', 'temiz', c.sure);
     report('Sertifikadaki alan adı', 'temiz', c.ad);
     // Süresi dolmuş sertifikada OpenSSL zincir sonucunu bildirmez.
-    report('Sertifika zinciri', c.sure.some((f) => f.id === 'expired') ? 'belirsiz' : 'temiz', c.guven);
+    report('Sertifika zinciri', c.sure.some((f) => f.id === 'expired') ? 'belirsiz' : 'temiz', c.guven, 'Süresi dolmuş sertifikada zincir denetlenemez. Önce sertifikayı yenile.');
     report('Anahtar ve imza gücü', 'temiz', c.guc);
   } catch {
     for (const name of ['Sertifika süresi', 'Sertifikadaki alan adı', 'Sertifika zinciri', 'Anahtar ve imza gücü']) report(name, 'belirsiz');

@@ -6,19 +6,21 @@
  */
 import { bySeverity, type Finding, type Scan, type Severity } from '../src/data/scan.ts';
 import { collector, type OnCheck, type Target } from './collect.ts';
+import { matchCves, onlineCves, products, type CveSource } from './cve.ts';
 import { fetchPage, openSite, type Site } from './site.ts';
 
 export interface Advisory {
   severity: string;
   url: string;
 }
-export interface VersionSource {
+export interface VersionSource extends CveSource {
   advisories(libs: Record<string, string[]>): Promise<Record<string, Advisory[]>>;
   /** latest, outdated ya da insecure; bilinmiyorsa undefined. */
   wordpress(version: string): Promise<string | undefined>;
 }
 
 export const onlineSource: VersionSource = {
+  ...onlineCves,
   async advisories(libs) {
     const res = await fetch('https://registry.npmjs.org/-/npm/v1/security/advisories/bulk', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(libs), signal: AbortSignal.timeout(10_000),
@@ -116,22 +118,30 @@ export async function scanOutdated(target: Target, onCheck: OnCheck = () => {}):
   else {
     try {
       const known = await versions.advisories(Object.fromEntries([...libs].map(([k, v]) => [k, [...v]])));
-      const found = [...libs].flatMap(([npm, seen], i): Finding[] => {
-        const list = known[npm] ?? [];
+      const exploited = await versions.exploited().catch(() => new Set<string>());
+      const found = (await Promise.all([...libs].map(async ([npm, seen], i): Promise<Finding[]> => {
+        const list = (known[npm] ?? []).sort((a, b) => ORDER.indexOf(RANK[a.severity] ?? 'orta') - ORDER.indexOf(RANK[b.severity] ?? 'orta'));
         if (!list.length) return [];
+        // npm yalnızca GHSA numarası verir, CVE karşılığı ayrıca sorulur. Alınamazsa GHSA gösterilir.
+        const names = await Promise.all(list.slice(0, 8).map((a) => {
+          const ghsa = a.url.split('/').at(-1)!;
+          return versions.aliases(ghsa).then((c) => c ?? ghsa, () => ghsa);
+        }));
+        const cves = names.filter((n) => n.startsWith('CVE-')).sort((a, b) => Number(exploited.has(b)) - Number(exploited.has(a)));
+        const live = cves.filter((c) => exploited.has(c));
         const lib = LIBS.find((l) => l.npm === npm)!;
-        const severity = list.map((a) => RANK[a.severity] ?? 'orta').sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))[0];
+        const severity = live.length ? 'yuksek' : RANK[list[0].severity] ?? 'orta';
         return [{
           id: `lib-${npm}`, creature: i % 2 ? 'fare' : 'disli', creatureName: i % 2 ? `${lib.label} Kemirgeni` : `Paslı ${lib.label} Dişlisi`, severity,
-          title: `${lib.label} ${[...seen].join(', ')} eski`, summary: `Sitede kullanılan bu sürümde herkesin bildiği ${list.length} açık var.`,
+          title: `${lib.label} ${[...seen].join(', ')} eski`, summary: `Sitede kullanılan bu sürümde herkesin bildiği ${list.length} açık var.${live.length ? ' En az biri gerçek saldırılarda kullanılıyor.' : ''}`,
           items: list.map((a) => a.url),
-          evidence: list.slice(0, 3).map((a) => a.url.split('/').at(-1)).join(', ') + (list.length > 3 ? ` ve ${list.length - 3} tane daha` : ''),
+          evidence: [...cves, ...names.filter((n) => !cves.includes(n))].slice(0, 3).join(', ') + (list.length > 3 ? ` ve ${list.length - 3} tane daha` : ''),
           fix: `${lib.label} kütüphanesini güncel sürüme geçir, geçince siteyi dene.`,
         }];
-      });
-      report('JavaScript kütüphaneleri', 'temiz', found.sort(bySeverity).slice(0, 7));
+      }))).flat();
+      report('JavaScript kütüphaneleri', 'temiz', found.sort(bySeverity).slice(0, 5));
     } catch {
-      report('JavaScript kütüphaneleri', 'belirsiz');
+      report('JavaScript kütüphaneleri', 'belirsiz', [], 'npm’in açık listesine ulaşılamadı. Biraz sonra yeniden tara.');
     }
   }
 
@@ -161,7 +171,7 @@ export async function scanOutdated(target: Target, onCheck: OnCheck = () => {}):
     id: 'wordpress', creature: 'guguk', creatureName: 'Geç Kalan Guguk', severity: state === 'insecure' ? 'yuksek' : 'dusuk', title: `WordPress ${wp} güncel değil`,
     summary: state === 'insecure' ? 'Bu sürümün bilinen güvenlik açıkları var.' : 'Daha yeni bir WordPress sürümü yayınlanmış.',
     evidence: `Sayfa kaynağında WordPress ${wp}`, fix: 'Yedek al, WordPress’i ve eklentileri güncelle, otomatik güncellemeyi aç.',
-  }] : []);
+  }] : [], 'WordPress’in sürüm listesine ulaşılamadı ya da bu sürüm listede yok.');
 
   const cms = /(Drupal|Joomla!?)\D{0,40}?(\d+)/i.exec(generator);
   const last = cms?.[1].toLowerCase().startsWith('drupal') ? 9 : 4;
@@ -169,6 +179,9 @@ export async function scanOutdated(target: Target, onCheck: OnCheck = () => {}):
     id: 'cms', creature: 'guguk', creatureName: 'Bozuk Guguk', severity: 'yuksek', title: `${cms[1]} ${cms[2]} desteği bitti`,
     summary: 'Desteği biten sürümde bulunan yeni açıklar kapatılmaz.', evidence: generator.slice(0, 80), fix: 'Desteklenen bir ana sürüme yükselt.',
   }] : []);
+
+  const matched = await matchCves(products(server, wp), versions);
+  report('Sunucu yazılımında CVE', matched.unclear ? 'belirsiz' : 'temiz', matched.findings, 'NVD açık veritabanı yanıt vermedi. Yoğun olabilir, biraz sonra yeniden tara.');
 
   return { stage: 'antikaci', target: target.host, real: true, scannedAt: new Date().toISOString(), findings: findings.sort(bySeverity), checks };
 }

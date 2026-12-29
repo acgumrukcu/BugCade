@@ -5,7 +5,7 @@
 Sitenin güvenlik açıklarını arcade oyununa çeviren tarama aracı. Gerçek bir tarama motoru sitende açık arar,
 bulduğu her açık bir yaratık olur, en ağırı da boss. Bölüm sonunda her açığın nasıl düzeltileceğini anlatan bir rapor çıkar.
 
-![BugCade oynanışı: altı avcı, açık arama, boss dövüşü](docs/bugcade.gif)
+![BugCade oynanışı: avcılar, açık arama, boss dövüşü](docs/bugcade.gif)
 
 **[Örnek veriyle tarayıcıda oyna](https://acgumrukcu.github.io/BugCade/)**. Demo hiçbir siteyi taramaz.
 
@@ -23,6 +23,8 @@ bulduğu her açık bir yaratık olur, en ağırı da boss. Bölüm sonunda her 
 | Ulak | Bulut Postanesi | E-posta ve DNS ayarları | Zıpla basılıyken süzülür |
 | Hazine Avcısı | Kayıp Hazine Mağarası | Açıkta kalan dosyalar | Uzağa ulaşan, sık yapılan tarama |
 | Antikacı | Durmuş Saat Kulesi | Eski yazılımlar | Taraması yaratıkları dondurur, atışları yok eder |
+| Tercüman | Babil Kulesi | API güvenliği | Vururken sesi dalga olup uzağa gider |
+| Simyacı | Zehirli Laboratuvar | SQL Injection ve XSS | İki yanına birden vurur |
 
 ## Nasıl çalışır
 
@@ -34,7 +36,7 @@ flowchart TB
   end
   subgraph local["Senin bilgisayarın, yalnızca 127.0.0.1"]
     api["Yerel API<br/>Node.js"] --> own{"Alan adı<br/>senin mi?"}
-    own -- "evet" --> scan["6 tarayıcı<br/>TLS, başlık, port, e-posta, dosya, sürüm"]
+    own -- "evet" --> scan["8 tarayıcı<br/>TLS, başlık, port, e-posta, dosya, sürüm, API, enjeksiyon"]
     watch["Otomatik nöbet"] --> own
     scan --> watch
     watch --> store[(".bugcade/<br/>repoya girmez")]
@@ -47,7 +49,7 @@ flowchart TB
 ```
 
 - Oyun ve tarayıcılar aynı veri şeklini kullanır (`src/data/scan.ts`). Bölüm, gelen bulgulara göre kurulur.
-- Oyun kuralları ekrandan bağımsızdır. Testlerde bir bot, altı bölümü farklı bulgu sayılarıyla baştan sona bitirir.
+- Oyun kuralları ekrandan bağımsızdır. Testlerde bir bot, sekiz bölümü farklı bulgu sayılarıyla baştan sona bitirir.
 - Tarayıcılar, bilerek bozuk ayarlanmış yerel sunuculara karşı test edilir.
 
 ## Kendi siteni tara
@@ -75,15 +77,27 @@ Doğrulama anahtarı `.bugcade/` klasöründe durur: silersen kodlar değişir, 
 - **Kapı Avcısı:** FTP, SSH, Telnet, SMB, SQL veritabanları, uzak masaüstü, Redis, Elasticsearch, Memcached, MongoDB, Docker ve sık unutulan web portları.
 - **Ulak:** SPF, DMARC, DKIM, MTA-STS, CAA ve DNSSEC. Yalnızca DNS sorgusu yapar.
 - **Hazine Avcısı:** `.env`, Git deposu, veritabanı ve arşiv yedekleri, ayar yedekleri, parola dosyaları, phpinfo, sunucu durum sayfaları, klasör listeleme, geliştirici artıkları.
-- **Antikacı:** sayfadaki JavaScript kütüphaneleri, PHP, OpenSSL, Windows sunucusu, WordPress, Drupal ve Joomla sürümleri.
+- **Antikacı:** sayfadaki JavaScript kütüphaneleri, PHP, OpenSSL, Windows sunucusu, WordPress, Drupal ve Joomla sürümleri. Sürümler NVD, OSV ve CISA'nın gerçek saldırılarda kullanılan açıklar listesiyle CVE numaralarına eşleştirilir.
+- **Tercüman:** herkese açık API belgeleri, GraphQL şeması, belgesinde giriş isteyip girişsiz açılan adresler, yanıtlardaki kişisel veriler, WordPress kullanıcı listesi, CORS, hata ayrıntıları, TRACE, geliştirici araçları.
+- **Simyacı:** yansıyan XSS, hata mesajından ve davranış farkından SQL Injection, şablon ve başlık enjeksiyonu, açık yönlendirme, hata ayrıntıları, parola formları.
+
+Her bulguda OWASP Top 10 2025 başlığı yazar. Rapor ayrıca hangi başlıklara bakıldığını, hangi avcının henüz bakmadığını ve
+hangilerinin dışarıdan görülemediğini gösterir.
 
 Hiçbir bölüm parola denemez ya da veri değiştirmez. Kapı Avcısı açık bulduğu Redis, Elasticsearch, Memcached
 ve Docker portlarına kimlik sorup sormadığını görmek için tek bir yoklama komutu gönderir.
 Hazine Avcısı bilinen 32 adrese istek atar ve bulduğu dosyanın türünü anlamak için yalnızca ilk birkaç kilobaytını okur;
 içeriği saklamaz ve rapora yazmaz.
 
+Simyacı parametreli adresleri bağlantılarda, formlarda, betiklerde, site haritasında ve sık kullanılan arama adreslerinde arar.
+Bildiğin bir adresi tarama ekranında kendin de yazabilirsin. En çok 10 GET parametresine, sırayla, zararsız deneme girdileri gönderir. POST formu göndermez, işlem yapıyor gibi
+görünen adresleri (silme, ödeme, çıkış) atlar, veritabanından veri çekmez ve site yavaşla derse durur. Güvenlik duvarın bunu saldırı
+olarak gösterebilir. Sen seçmedikçe otomatik nöbete katılmaz. Tercüman yalnızca okuma isteği ve GraphQL'e tek bir şema sorgusu
+gönderir; rapora alan adlarını yazar, değerlerini yazmaz.
+
 Antikacı bilinen açıkları npm'in, WordPress sürümünü wordpress.org'un güncel listesinden öğrenir. npm'e yalnızca
-kütüphane adı ve sürümü gider, wordpress.org'dan genel liste indirilir. Sitenin adresi ikisine de gönderilmez.
+kütüphane adı ve sürümü gider, wordpress.org'dan genel liste indirilir. CVE eşleştirmesi için NVD'ye yazılım adı ve sürümü,
+OSV'ye açık numarası gider, CISA listesi GitHub'dan indirilir. Sitenin adresi hiçbirine gönderilmez.
 
 Sınırları:
 
@@ -94,6 +108,9 @@ Sınırları:
 - Ulak DKIM kayıtlarını listeleyemez, sık kullanılan adları dener. Bulamazsa sonuç belirsiz olur.
 - Hazine Avcısı yalnızca sık unutulan dosya adlarını dener. Sitenin güvenlik duvarı bu istekleri engelleyebilir.
 - Antikacı yalnızca sayfanın ele verdiği sürümleri görür, WordPress eklentilerine bakmaz.
+- Sürüm numarası bir CVE'yi işaret eder, sitende kullanılabildiğini kanıtlamaz. Linux dağıtımları açığı çoğu zaman numarayı değiştirmeden kapatır.
+- Tercüman ve Simyacı oturum açmaz, giriş arkasındaki sayfalara bakmaz.
+- Sonuç vermeyen ya da denenecek yer bulunamayan kontroller temiz sayılmaz. Rapor nedenini yazar.
 - Temiz sonuç, sitede başka türden açık olmadığı anlamına gelmez.
 
 ## Otomatik nöbet
@@ -141,15 +158,19 @@ Dokunmatik ekranda düğmeler görünür. Oyun kolu desteği var ama gerçek kol
 - `server/mail.ts`: e-posta ve DNS taraması
 - `server/files.ts`: açıkta kalan dosya taraması
 - `server/outdated.ts`: eski yazılım taraması
+- `server/cve.ts`: sürümleri CVE numaralarıyla eşleştirme
+- `server/rest.ts`: API güvenliği taraması
+- `server/inject.ts`: SQL Injection ve XSS taraması
 - `server/site.ts`: HTTPS sayfa istekleri
 - `server/watch.ts`, `server/notify.ts`: otomatik nöbet ve bildirim
 - `server/ownership.ts`: DNS ile sahiplik kontrolü
 - `server/api.ts`, `server/index.ts`: oyunu ve motoru açan yerel sunucu
 - `src/data/scan.ts`: motor ile oyunun ortak veri şekli
+- `src/data/owasp.ts`: bulguların OWASP başlıkları ve kapsam
 - `src/data/sampleScan.ts`: örnek bulgular
 - `src/data/characters.ts`: karakterler ve bölüm adları
 - `src/game/engine.ts`: oyun kuralları, React ve Three.js'ten bağımsız
-- `src/game/level1.ts` … `level6.ts`: bölüm haritaları
+- `src/game/level1.ts` … `level8.ts`: bölüm haritaları
 - `src/scene/themes.ts`: bölümlerin renkleri ve manzaraları
 - `src/game/audio.ts`: kodla üretilen müzik ve efektler
 - `src/scene/`: 3D sahneler ve voksel modeller

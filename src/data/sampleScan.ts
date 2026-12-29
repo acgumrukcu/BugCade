@@ -213,9 +213,9 @@ const outdated: Scan = {
       evidence: 'Sayfa kaynağında WordPress 6.4', fix: 'Yedek al, WordPress’i ve eklentileri güncelle.',
     },
     {
-      id: 'openssl', creature: 'robot', creatureName: 'Yağsız Robot', severity: 'orta', title: 'OpenSSL 1.0.2k desteği bitti',
-      summary: 'OpenSSL 1.x artık herkese açık güvenlik güncellemesi almıyor.',
-      evidence: 'OpenSSL/1.0.2k', fix: 'OpenSSL 3 kullanan güncel bir işletim sistemine geç.',
+      id: 'cve-apache', creature: 'robot', creatureName: 'Apache Avcısı Robot', severity: 'kritik', title: 'Apache 2.4.49: bilinen CVE',
+      summary: 'Bu sürümün 1 açığı gerçek saldırılarda kullanılıyor.',
+      evidence: 'CVE-2021-41773 (CVSS 7.5)', fix: 'Apache yazılımını güncelle.',
     },
     {
       id: 'lib-bootstrap', creature: 'fare', creatureName: 'Bootstrap Kemirgeni', severity: 'orta', title: 'Bootstrap 3.3.7 eski',
@@ -230,6 +230,75 @@ const outdated: Scan = {
   ],
 };
 
+const api: Scan = {
+  stage: 'tercuman',
+  target: 'magaza.example',
+  real: false,
+  checks: [],
+  findings: [
+    {
+      id: 'apidocs', creature: 'tablet', creatureName: 'Konuşan Tablet', severity: 'dusuk', title: 'API belgesi herkese açık',
+      summary: 'Bütün API adresleri ve alanları hazır liste olarak okunabiliyor.',
+      evidence: '/openapi.json: 42 adres', fix: 'Herkese açık olması gerekmiyorsa belgeyi yayın ortamında kapat.',
+    },
+    {
+      id: 'wpusers', creature: 'cekirge', creatureName: 'Liste Kemiren Çekirge', severity: 'dusuk', title: 'WordPress kullanıcı adları listeleniyor',
+      summary: 'Parola deneyen botlar geçerli kullanıcı adlarını buradan öğrenir.',
+      evidence: '/wp-json/wp/v2/users: 3 kullanıcı', fix: 'Bu REST adresini girişsiz ziyaretçilere kapat.',
+    },
+    {
+      id: 'apiauth', creature: 'sfenks', creatureName: 'Uyuyan Sfenks', severity: 'yuksek', title: 'Giriş isteyen API girişsiz açılıyor',
+      summary: 'Belgesinde kimlik gerektiği yazan adresler, kimliksiz isteğe veri döndü.',
+      evidence: '/api/invoices', fix: 'Kimlik ve yetki denetimini bütün API adreslerinde zorunlu kıl.',
+    },
+    {
+      id: 'apitools', creature: 'cin', creatureName: 'Şişesinden Kaçan Cin', severity: 'orta', title: 'Geliştirici aracı dışarıya açık',
+      summary: 'Ölçüm ya da hata ayıklama sayfası uygulamanın iç işleyişini gösteriyor.',
+      evidence: '/metrics açılıyor', fix: 'Bu adresleri yalnızca iç ağa ya da girişe aç.',
+    },
+    {
+      id: 'apidata', creature: 'sfenks', creatureName: 'Sır Saklamayan Sfenks', severity: 'kritik', title: 'API kişisel veri döndürüyor',
+      summary: 'Giriş yapmamış biri kişisel ya da gizli görünen alanları okuyabiliyor.',
+      evidence: '/api/customers: email, phone, password_hash alanları dolu', fix: 'Adresi girişe bağla, yalnızca gereken alanları döndür.',
+    },
+  ],
+};
+
+const injection: Scan = {
+  stage: 'simyaci',
+  target: 'magaza.example',
+  real: false,
+  checks: [],
+  findings: [
+    {
+      id: 'xss', creature: 'sise', creatureName: 'Zehirli Şişe', severity: 'yuksek', title: 'XSS: girilen kod sayfaya karışıyor',
+      summary: 'Hazırlanmış bir bağlantı, ziyaretçinin tarayıcısında yabancı kod çalıştırabilir.',
+      evidence: '/arama?q=', fix: 'Kullanıcıdan gelen metni sayfaya yazarken HTML olarak kaçışla.',
+    },
+    {
+      id: 'errors', creature: 'sinek', creatureName: 'Laboratuvar Sineği', severity: 'orta', title: 'Hata sayfası iç yapıyı gösteriyor',
+      summary: 'Beklenmedik girdi, kod dosyalarını ve yollarını gösteren bir hata dökümü üretti.',
+      evidence: '/urunler?sirala=', fix: 'Yayın ortamında hata ayıklama kipini kapat.',
+    },
+    {
+      id: 'sqlbool', creature: 'balcik', creatureName: 'Şekil Değiştiren Balçık', severity: 'yuksek', title: 'Kör SQL Injection belirtisi',
+      summary: 'Sayfa, girdiye eklenen SQL koşuluna göre değişiyor.',
+      evidence: '/kategori?id=', fix: 'Sorguları parametreli yaz, metin birleştirerek SQL kurma.',
+    },
+    {
+      id: 'redirect', creature: 'homunkulus', creatureName: 'Yol Şaşırtan Homunkulus', severity: 'orta', title: 'Bağlantı başka siteye yönlendirilebiliyor',
+      summary: 'Senin adresinle başlayan bir bağlantı ziyaretçiyi sahte siteye götürebilir.',
+      evidence: '/giris?donus=', fix: 'Yalnızca kendi sitenin içindeki adreslere yönlendir.',
+    },
+    {
+      id: 'sqlerror', creature: 'kazan', creatureName: 'Taşan Kazan', severity: 'kritik', title: 'SQL Injection belirtisi',
+      summary: 'Tek tırnak veritabanı hatası üretti: girdi doğrudan SQL sorgusuna karışıyor.',
+      evidence: '/urun?id=', fix: 'Sorguları parametreli yaz (prepared statement), veritabanı hatalarını gösterme.',
+    },
+  ],
+};
+
 export const SAMPLES: Record<StageId, Scan> = {
   sovalye: tls, kalkan: headers, kapi: ports, ulak: mail, hazine: files, antikaci: outdated,
+  tercuman: api, simyaci: injection,
 };

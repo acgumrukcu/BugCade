@@ -72,7 +72,27 @@ export const CHARACTERS: Character[] = [
     hunts: 'Bilinen açığı olan eski kütüphane ve sunucu sürümlerini avlar.',
     skill: 'Taraması zamanı durdurur: yaratıklar donar, atışlar yok olur.',
     disguise: 'saatlerden biri saat değil',
-    limit: 'Sürümünü gizleyen yazılımlar görülemez.',
+    limit: 'Sürümünü gizleyen yazılımlar görülemez. Sürüm numarası bir açığı işaret eder, sitende gerçekten kullanılabildiğini kanıtlamaz.',
+  },
+  {
+    id: 'tercuman',
+    name: 'Tercüman',
+    level: 'Bölüm 7: Babil Kulesi',
+    topic: 'API güvenliği',
+    hunts: 'Sorana her şeyi anlatan, kimlik sormayan API adreslerini avlar.',
+    skill: 'Vururken sesi dalga olup uzağa gider.',
+    disguise: 'kitaplardan biri kitap değil',
+    limit: 'Oturum açılmadığı için yalnızca girişsiz görünen API adreslerine bakıldı.',
+  },
+  {
+    id: 'simyaci',
+    name: 'Simyacı',
+    level: 'Bölüm 8: Zehirli Laboratuvar',
+    topic: 'SQL Injection ve XSS',
+    hunts: 'Ziyaretçinin yazdığını kod sanan sayfaları avlar.',
+    skill: 'İksiri iki yanına birden sıçrar.',
+    disguise: 'şişelerden biri şişe değil',
+    limit: 'Yalnızca adres çubuğundan giden, en çok 10 parametre denendi. POST formları ve giriş arkasındaki sayfalar denenmedi.',
   },
 ];
 
