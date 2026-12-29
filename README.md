@@ -133,7 +133,7 @@ Touch screens show on-screen buttons. Gamepad support exists but has not been tr
 
 ```sh
 npm run dev      # reloads on change, scan engine included
-npm test         # scanner and game tests, needs openssl
+npm test         # scanner and game tests
 npm run build    # single-file build in dist/index.html
 npm run demo     # updates the GitHub Pages demo in docs/index.html
 ```

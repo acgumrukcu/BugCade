@@ -131,7 +131,7 @@ Açılış ekranındaki **Nöbet kulesi**, seçtiğin siteleri 6 saatte bir, her
 
 ```sh
 npm run dev      # kod değişince yenilenir, tarama motoru da çalışır
-npm test         # motor ve oyun testleri, openssl gerekir
+npm test         # motor ve oyun testleri
 npm run build    # dist/index.html, tek dosya
 npm run demo     # docs/index.html: GitHub Pages demosunu günceller
 ```

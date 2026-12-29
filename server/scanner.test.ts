@@ -1,10 +1,10 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { createServer as createHttp, type Server as HttpServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createServer as createTls, type TlsOptions } from 'node:tls';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHECK_COUNT, type Scan, type ScanMessage } from '../src/data/scan.ts';
 import { createApi } from './api.ts';
@@ -14,9 +14,9 @@ import { ScanError } from './collect.ts';
 import { mixedContent, scanHeaders, weakCsp } from './headers.ts';
 import { scanPorts, SERVICES } from './ports.ts';
 import { certificateFindings, readPeer, scanHost } from './scanner.ts';
+import { makeCert } from './testCert.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'bugcade-'));
-const children: ChildProcess[] = [];
 const servers: { close(): unknown }[] = [];
 const listen = (s: Server | HttpServer) =>
   new Promise<number>((ok) => s.listen(0, '127.0.0.1', () => { servers.push(s); ok((s.address() as AddressInfo).port); }));
@@ -28,18 +28,9 @@ const freePort = async () => {
 };
 const ids = (s: Scan) => s.findings.map((f) => f.id).sort();
 
-function makeCert(name: string, args: string[], san = 'DNS:localhost') {
-  const [key, crt] = [join(dir, `${name}.key`), join(dir, `${name}.crt`)];
-  execFileSync('openssl', ['req', '-x509', '-nodes', '-keyout', key, '-out', crt, '-subj', '/CN=test', '-addext', `subjectAltName=${san}`, ...args], { stdio: 'ignore' });
-  return ['-key', key, '-cert', crt];
-}
-async function openssl(args: string[]): Promise<number> {
-  const port = await freePort();
-  const p = spawn('openssl', ['s_server', '-accept', `127.0.0.1:${port}`, '-quiet', ...args], { stdio: 'ignore' });
-  children.push(p);
-  await new Promise((ok) => setTimeout(ok, 400));
-  return port;
-}
+const tlsServer = (options: TlsOptions) =>
+  listen(createTls(options, (s) => { s.on('error', () => {}); }).on('tlsClientError', () => {}));
+
 /** Verilen paketlerden birini seçip ServerHello dönen sahte sunucu: OpenSSL'in artık bilmediği şifreler için. */
 const fakeServer = (suites: number[], version: number) =>
   listen(createServer((s) => {
@@ -65,13 +56,12 @@ beforeAll(async () => {
   plain = await listen(createHttp((_, res) => res.end('merhaba')));
 });
 afterAll(() => {
-  children.forEach((c) => c.kill());
   servers.forEach((s) => s.close());
 });
 
 describe('tarama motoru', () => {
   it('güncel ayarlı sunucuda yalnızca tanınmayan test sertifikasını bulur', async () => {
-    const port = await openssl(makeCert('iyi', ['-newkey', 'rsa:2048', '-days', '90']));
+    const port = await tlsServer(makeCert());
     const scan = await scanHost({ host: 'localhost', port, httpPort: redirecting });
     expect(ids(scan)).toEqual(['untrusted']);
     expect(scan.checks.filter((c) => c.result === 'belirsiz')).toEqual([]);
@@ -79,8 +69,8 @@ describe('tarama motoru', () => {
   });
 
   it('eski protokolü, kısa anahtarı, yanlış adı, yaklaşan bitişi ve düz HTTP’yi bulur', async () => {
-    const cert = makeCert('kotu', ['-newkey', 'rsa:1024', '-days', '5'], 'DNS:baska.example');
-    const port = await openssl([...cert, '-no_tls1_3', '-cipher', 'AES128-SHA:AES256-SHA:@SECLEVEL=0']);
+    const cert = makeCert({ bits: 1024, days: 5, san: 'baska.example' });
+    const port = await tlsServer({ ...cert, minVersion: 'TLSv1', maxVersion: 'TLSv1.2', ciphers: 'AES128-SHA:AES256-SHA:@SECLEVEL=0' });
     const scan = await scanHost({ host: 'localhost', port, httpPort: plain });
     expect(ids(scan)).toEqual(['expiring', 'hostname', 'nofs', 'notls13', 'plainhttp', 'tls1x', 'untrusted', 'weakcert']);
     expect(scan.findings[0].severity).toBe('kritik');
@@ -88,16 +78,15 @@ describe('tarama motoru', () => {
   });
 
   it('süresi dolmuş sertifikayı bulur', async () => {
-    const port = await openssl(makeCert('eski', ['-newkey', 'rsa:2048', '-days', '20']));
+    const port = await tlsServer(makeCert({ days: 20 }));
     const peer = await readPeer('localhost', port);
     const at = (days: number) => certificateFindings('localhost', peer, new Date(Date.now() + days * 86_400_000)).sure.map((f) => f.id);
     expect([at(0), at(10), at(21), at(-2)]).toEqual([[], ['expiring'], ['expired'], ['expired']]);
   });
 
   it('ara sertifikası gönderilmeyen zinciri ayırt eder', async () => {
-    const [, caKey, , caCrt] = makeCert('ca', ['-newkey', 'rsa:2048', '-days', '90']);
-    const leaf = makeCert('yaprak', ['-newkey', 'rsa:2048', '-days', '90', '-CA', caCrt, '-CAkey', caKey, '-subj', '/CN=yaprak']);
-    const scan = await scanHost({ host: 'localhost', port: await openssl(leaf), httpPort: redirecting });
+    const leaf = makeCert({ name: 'yaprak', issuer: makeCert({ name: 'kurum' }) });
+    const scan = await scanHost({ host: 'localhost', port: await tlsServer(leaf), httpPort: redirecting });
     expect(ids(scan)).toEqual(['chain']);
   });
 
@@ -122,11 +111,7 @@ describe('tarama motoru', () => {
 
 describe('güvenlik başlıkları', () => {
   type Headers = Record<string, string | string[]>;
-  let cert: { key: Buffer; cert: Buffer };
-  beforeAll(() => {
-    const [, key, , crt] = makeCert('web', ['-newkey', 'rsa:2048', '-days', '90']);
-    cert = { key: readFileSync(key), cert: readFileSync(crt) };
-  });
+  const cert = makeCert();
   const site = (headers: Headers, body = '', status = 200) =>
     listen(createHttps(cert, (_, res) => res.writeHead(status, headers).end(body)));
   const scan = async (port: number) => scanHeaders({ host: 'localhost', port });
@@ -212,7 +197,7 @@ describe('sahiplik', () => {
   });
 
   it('API doğrulanmamış alanı taramaz, doğrulanmışı adım adım tarar', async () => {
-    const port = await openssl(makeCert('api', ['-newkey', 'rsa:2048', '-days', '90']));
+    const port = await tlsServer(makeCert());
     const zone: Record<string, string[]> = {};
     const api = createApi({ dir: join(dir, 'api'), lookup: async (n) => zone[n] ?? [], target: () => ({ host: 'localhost', port, httpPort: redirecting }) });
     const base = `http://127.0.0.1:${await listen(createHttp((q, s) => void api(q, s)))}`;

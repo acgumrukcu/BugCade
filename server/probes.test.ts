@@ -1,26 +1,17 @@
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { CHECK_COUNT, type Scan } from '../src/data/scan.ts';
 import { matchCves, products, scoreOf, type CveSource } from './cve.ts';
 import { chosenParams, harvest, passwordForm, reflects, scanInjection, scriptParams, verdict } from './inject.ts';
 import { apiPaths, lockedPaths, privateFields, scanApi } from './rest.ts';
 import { RISKY } from './site.ts';
+import { makeCert } from './testCert.ts';
 
 const ids = (s: Scan) => s.findings.map((f) => f.id).sort();
 const servers: Server[] = [];
-let cert: { key: Buffer; cert: Buffer };
-beforeAll(() => {
-  const dir = mkdtempSync(join(tmpdir(), 'bugcade-'));
-  const [key, crt] = [join(dir, 'k'), join(dir, 'c')];
-  execFileSync('openssl', ['req', '-x509', '-nodes', '-newkey', 'rsa:2048', '-keyout', key, '-out', crt, '-subj', '/CN=t', '-days', '9'], { stdio: 'ignore' });
-  cert = { key: readFileSync(key), cert: readFileSync(crt) };
-});
+const cert = makeCert();
 afterAll(() => servers.forEach((s) => s.close()));
 
 interface Hit { method: string; url: URL; body: string }
